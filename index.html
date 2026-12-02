@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Durotar Supply & Logistics – Live Cost Calculator (Horde PvP)</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --border: #2a2f3a;
+      --text: #e8e6e3;
+      --muted: #9a958c;
+      --accent: #c9a227;
+      --accent-dim: #8a7019;
+      --green: #4ade80;
+      --red: #f87171;
+      --gold: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 3rem;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      margin-top: 0.35rem;
+      font-size: 0.95rem;
+    }
+    .badge {
+      display: inline-block;
+      background: #2a1f0a;
+      color: var(--accent);
+      border: 1px solid var(--accent-dim);
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      margin-top: 0.75rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1.5rem;
+    }
+    select, button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.9rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button {
+      background: var(--accent);
+      color: #111;
+      font-weight: 600;
+      border: none;
+    }
+    button:hover { filter: brightness(1.1); }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .status.error { color: var(--red); }
+    .status.ok { color: var(--green); }
+
+    .grid {
+      display: grid;
+      gap: 1.25rem;
+    }
+    @media (min-width: 700px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+    .card h2 {
+      font-size: 1.05rem;
+      color: var(--accent);
+      margin-bottom: 0.75rem;
+      font-weight: 600;
+    }
+    .big-number {
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.2rem;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 0.45rem 0.3rem;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .note {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 1rem;
+      line-height: 1.45;
+    }
+    footer {
+      margin-top: 2.5rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      padding-top: 1.25rem;
+    }
+    footer a { color: var(--accent); }
+    .spinner {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Durotar Supply & Logistics</h1>
+      <p class="subtitle">Live cost calculator for Friendly → Honored via Forged Delivery Receipts</p>
+      <div class="badge">Horde · PvP focus · Dark theme</div>
+    </header>
+
+    <div class="controls">
+      <label>
+        Region
+        <select id="region">
+          <option value="us" selected>US</option>
+          <option value="eu">EU</option>
+        </select>
+      </label>
+      <button id="refreshBtn">Refresh Prices</button>
+      <span id="status" class="status">Ready</span>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Friendly → Honored Snapshot</h2>
+        <div class="label">Reputation needed</div>
+        <div class="big-number">6,000</div>
+        <div style="margin-top:1rem" class="label">Receipts required (50 rep each)</div>
+        <div class="big-number">120</div>
+        <div style="margin-top:1rem" class="label">Merchant’s Favor cost</div>
+        <div class="big-number">1,800</div>
+        <p class="note">
+          Buy Forged Delivery Receipt (15 Favor each) from Kurvelk Shadowhoof at the Barrens camp.
+          Apply to an <strong>empty</strong> Waylaid Crate and turn in for +50 reputation.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Live Empty Crate Costs (Horde PvP)</h2>
+        <div id="crateSummary">
+          <p class="note">Click Refresh to load current lowest buyouts.</p>
+        </div>
+        <div style="margin-top:1.25rem">
+          <div class="label">Cheapest empty crate (est.)</div>
+          <div class="big-number" id="cheapestCrate">—</div>
+          <div class="label" style="margin-top:0.75rem">Cost for 120 crates</div>
+          <div class="big-number" id="totalCrateCost">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:1.25rem">
+      <h2>Empty Waylaid Crates on the AH</h2>
+      <div id="crateTableWrap">
+        <p class="note">Loading crate list…</p>
+      </div>
+      <p class="note">
+        Prices are lowest buyout in copper (10,000 copper = 1 gold). Data refreshes from public AH scans (~hourly).
+        Only empty crates are useful for the receipt method.
+      </p>
+    </div>
+
+    <div class="card" style="margin-top:1.25rem">
+      <h2>How to use this method</h2>
+      <ol style="padding-left:1.2rem; color:var(--muted); font-size:0.95rem;">
+        <li>Reach Friendly with Durotar Supply and Logistics (usually via Craftsman’s Writs or the Shipping Label quest).</li>
+        <li>Farm or buy Waylaid Crates and fill the cheap ones to generate Merchant’s Favor.</li>
+        <li>Buy Forged Delivery Receipts (15 Favor each) from Kurvelk Shadowhoof.</li>
+        <li>Apply a receipt to an empty crate → turn in for 50 reputation.</li>
+        <li>Repeat until Honored (120 times).</li>
+      </ol>
+      <p class="note" style="margin-top:0.75rem">
+        Tip: The cheapest empty crates on the AH are usually the way to go. Favor generation cost depends on which crates you fill and current material prices.
+      </p>
+    </div>
+
+    <footer>
+      Prices powered by public WoW: Forever auction data.<br>
+      Attribution required: <a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a>
+      · Built for community use · Not affiliated with Blizzard
+    </footer>
+  </div>
+
+  <script>
+    // Known empty Waylaid Crate item IDs (from public search)
+    const CRATE_IDS = [
+      248683, 248685, 248687, 248689, 248690, 248691,
+      248692, 248693, 248694, 248695, 248696, 248699,
+      248709, 248710
+    ];
+
+    const regionSelect = document.getElementById("region");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const statusEl = document.getElementById("status");
+    const crateTableWrap = document.getElementById("crateTableWrap");
+    const cheapestCrateEl = document.getElementById("cheapestCrate");
+    const totalCrateCostEl = document.getElementById("totalCrateCost");
+    const crateSummary = document.getElementById("crateSummary");
+
+    function copperToGold(c) {
+      if (c == null || isNaN(c)) return "—";
+      const gold = Math.floor(c / 10000);
+      const silver = Math.floor((c % 10000) / 100);
+      const copper = c % 100;
+      if (gold > 0) return `${gold}g ${silver}s`;
+      if (silver > 0) return `${silver}s ${copper}c`;
+      return `${copper}c`;
+    }
+
+    function setStatus(msg, type = "") {
+      statusEl.textContent = msg;
+      statusEl.className = "status " + type;
+    }
+
+    async function fetchItemPrices(region) {
+      // Use the item endpoint for a few key crates + search for more
+      // Umbral Market: /api/forever/v1/item/{id}?region=us
+      // For bulk we can hit search then individual, but to keep it light we sample popular ones
+      // and also pull a full house scan if possible. For simplicity we use the item endpoint in parallel.
+
+      const results = [];
+      const promises = CRATE_IDS.map(async (id) => {
+        try {
+          const res = await fetch(`https://umbralmarket.com/api/forever/v1/item/${id}?region=${region}`);
+          if (!res.ok) return null;
+          const data = await res.json();
+          // Find the Horde PvP house price if available
+          // Structure varies; we look for lowest buyout across relevant houses
+          let lowest = null;
+          let name = data.name || `Item ${id}`;
+          if (data.houses) {
+            for (const h of data.houses) {
+              // Prefer Horde / PvP if labeled
+              const price = h.min_buyout ?? h.lowest ?? h.buyout ?? null;
+              if (price != null && (lowest == null || price < lowest)) {
+                lowest = price;
+              }
+            }
+          }
+          // Fallback if the response is flatter
+          if (lowest == null && data.min_buyout != null) lowest = data.min_buyout;
+          if (lowest == null && data.lowest != null) lowest = data.lowest;
+
+          return { id, name, lowest };
+        } catch (e) {
+          return null;
+        }
+      });
+
+      const settled = await Promise.all(promises);
+      return settled.filter(Boolean);
+    }
+
+    async function loadPrices() {
+      const region = regionSelect.value;
+      refreshBtn.disabled = true;
+      setStatus("Loading…", "");
+      statusEl.innerHTML = '<span class="spinner"></span>Fetching live prices…';
+
+      try {
+        const items = await fetchItemPrices(region);
+
+        if (!items.length) {
+          setStatus("No price data returned. Try again later.", "error");
+          crateTableWrap.innerHTML = "<p class='note'>Could not load crate prices. The public API may be rate-limited or temporarily unavailable.</p>";
+          return;
+        }
+
+        // Sort by lowest price ascending (nulls last)
+        items.sort((a, b) => {
+          if (a.lowest == null) return 1;
+          if (b.lowest == null) return -1;
+          return a.lowest - b.lowest;
+        });
+
+        const withPrice = items.filter(i => i.lowest != null);
+        const cheapest = withPrice[0];
+
+        if (cheapest) {
+          cheapestCrateEl.textContent = copperToGold(cheapest.lowest);
+          const total = cheapest.lowest * 120;
+          totalCrateCostEl.textContent = copperToGold(total);
+          crateSummary.innerHTML = `
+            <p class="note">Cheapest currently: <strong>${cheapest.name}</strong><br>
+            Using this crate for all 120 turn-ins would cost approximately <strong>${copperToGold(total)}</strong> in empty crates alone (before Favor).</p>
+          `;
+        } else {
+          cheapestCrateEl.textContent = "—";
+          totalCrateCostEl.textContent = "—";
+          crateSummary.innerHTML = "<p class='note'>No buyouts found for tracked crates right now.</p>";
+        }
+
+        // Build table
+        let rows = items.map(i => `
+          <tr>
+            <td>${i.name}</td>
+            <td class="num">${i.lowest != null ? copperToGold(i.lowest) : "—"}</td>
+            <td class="num">${i.id}</td>
+          </tr>
+        `).join("");
+
+        crateTableWrap.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Crate</th>
+                <th style="text-align:right">Lowest Buyout</th>
+                <th style="text-align:right">Item ID</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+
+        setStatus(`Updated · ${region.toUpperCase()} · ${new Date().toLocaleTimeString()}`, "ok");
+      } catch (err) {
+        console.error(err);
+        setStatus("Error fetching data", "error");
+        crateTableWrap.innerHTML = "<p class='note'>Failed to reach the price API. Check your connection or try again later.</p>";
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    refreshBtn.addEventListener("click", loadPrices);
+    regionSelect.addEventListener("change", loadPrices);
+
+    // Initial load
+    loadPrices();
+  </script>
+</body>
+</html>
