@@ -26,7 +26,7 @@
       min-height: 100vh;
     }
     .container {
-      max-width: 960px;
+      max-width: 1100px;
       margin: 0 auto;
       padding: 1.5rem 1rem 3rem;
     }
@@ -95,8 +95,8 @@
       display: grid;
       gap: 1.25rem;
     }
-    @media (min-width: 700px) {
-      .grid { grid-template-columns: 1fr 1fr; }
+    @media (min-width: 800px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
     }
     .card {
       background: var(--card);
@@ -111,7 +111,7 @@
       font-weight: 600;
     }
     .big-number {
-      font-size: 1.85rem;
+      font-size: 1.75rem;
       font-weight: 700;
       color: var(--gold);
       font-variant-numeric: tabular-nums;
@@ -126,15 +126,16 @@
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     th, td {
       text-align: left;
-      padding: 0.45rem 0.3rem;
+      padding: 0.5rem 0.35rem;
       border-bottom: 1px solid var(--border);
     }
-    th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+    th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
     td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.best { background: rgba(74, 222, 128, 0.08); }
     .note {
       font-size: 0.85rem;
       color: var(--muted);
@@ -162,6 +163,10 @@
       margin-right: 0.4rem;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .highlight {
+      color: var(--green);
+      font-weight: 600;
+    }
   </style>
 </head>
 <body>
@@ -184,82 +189,130 @@
       <span id="status" class="status">Ready</span>
     </div>
 
-    <div class="grid">
+    <div class="grid grid-2">
       <div class="card">
         <h2>Friendly → Honored Snapshot</h2>
         <div class="label">Reputation needed</div>
         <div class="big-number">6,000</div>
         <div style="margin-top:1rem" class="label">Receipts required (50 rep each)</div>
         <div class="big-number">120</div>
-        <div style="margin-top:1rem" class="label">Merchant’s Favor cost</div>
+        <div style="margin-top:1rem" class="label">Merchant’s Favor needed</div>
         <div class="big-number">1,800</div>
         <p class="note">
-          Buy Forged Delivery Receipt (15 Favor each) from Kurvelk Shadowhoof at the Barrens camp.
-          Apply to an <strong>empty</strong> Waylaid Crate and turn in for +50 reputation.
+          Buy Forged Delivery Receipts (15 Favor each) from Kurvelk Shadowhoof.
+          Apply each to an <strong>empty</strong> Waylaid Crate and turn in for +50 reputation.
         </p>
       </div>
 
       <div class="card">
-        <h2>Live Empty Crate Costs (Horde PvP)</h2>
-        <div id="crateSummary">
-          <p class="note">Click Refresh to load current lowest buyouts.</p>
-        </div>
-        <div style="margin-top:1.25rem">
-          <div class="label">Cheapest empty crate (Horde PvP)</div>
-          <div class="big-number" id="cheapestCrate">—</div>
-          <div class="label" style="margin-top:0.75rem">Cost for 120 crates</div>
-          <div class="big-number" id="totalCrateCost">—</div>
-        </div>
+        <h2>Quick Totals (Empty Crates Only)</h2>
+        <div class="label">Cheapest empty crate (Horde PvP)</div>
+        <div class="big-number" id="cheapestCrate">—</div>
+        <div class="label" style="margin-top:0.75rem">Cost of 120 empty crates (for receipts)</div>
+        <div class="big-number" id="totalReceiptCrates">—</div>
+        <div class="label" style="margin-top:0.75rem">Best route: empty crates for 1,800 Favor</div>
+        <div class="big-number" id="bestFavorRoute">—</div>
+        <p class="note" id="bestFavorNote">Loading…</p>
       </div>
     </div>
 
+    <!-- NEW SECTION: Favor Generation -->
     <div class="card" style="margin-top:1.25rem">
-      <h2>Empty Waylaid Crates on the AH</h2>
+      <h2>Cost to Generate 1,800 Merchant’s Favor (Empty Crates Only)</h2>
+      <p class="note" style="margin-top:0">
+        This shows how many empty crates of each type you would need and what those empty crates currently cost.
+        <strong>Material fill cost is extra</strong> and not included here.
+      </p>
+      <div id="favorTableWrap" style="margin-top:1rem">
+        <p class="note">Loading…</p>
+      </div>
+    </div>
+
+    <!-- Empty crates for receipts -->
+    <div class="card" style="margin-top:1.25rem">
+      <h2>Empty Waylaid Crates on the AH (for Receipts)</h2>
       <div id="crateTableWrap">
         <p class="note">Loading crate list…</p>
       </div>
       <p class="note">
-        Prices shown are the lowest buyout on the <strong>Horde PvP</strong> auction house (copper → gold).
-        Data comes from public scans (~hourly). Only empty crates are useful for the receipt method.
+        Prices are lowest buyout on the <strong>Horde PvP</strong> house when available.
+        Data from public scans (~hourly). Only empty crates are used with Forged Delivery Receipts.
       </p>
     </div>
 
     <div class="card" style="margin-top:1.25rem">
-      <h2>How to use this method</h2>
+      <h2>How the math works</h2>
       <ol style="padding-left:1.2rem; color:var(--muted); font-size:0.95rem;">
-        <li>Reach Friendly with Durotar Supply and Logistics (usually via Craftsman’s Writs or the Shipping Label quest).</li>
-        <li>Farm or buy Waylaid Crates and fill the cheap ones to generate Merchant’s Favor.</li>
-        <li>Buy Forged Delivery Receipts (15 Favor each) from Kurvelk Shadowhoof.</li>
-        <li>Apply a receipt to an empty crate → turn in for 50 reputation.</li>
-        <li>Repeat until Honored (120 times).</li>
+        <li>You need <strong>1,800 Merchant’s Favor</strong> to buy 120 Forged Delivery Receipts (15 Favor each).</li>
+        <li>You generate Favor by filling Waylaid Crates and turning them in.</li>
+        <li>You also need <strong>120 empty crates</strong> to apply the receipts to for the actual reputation.</li>
+        <li>Green (crafted) crates give double Favor compared to white (raw) crates of the same tier.</li>
+        <li>Compare the “Total empty cost” column above to see which tier currently needs the least gold in empty crates.</li>
       </ol>
-      <p class="note" style="margin-top:0.75rem">
-        Tip: The cheapest empty crates on the AH are usually the way to go. Favor generation cost depends on which crates you fill and current material prices.
-      </p>
     </div>
 
     <footer>
       Prices powered by public WoW: Forever auction data.<br>
-      Attribution required: <a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a>
+      Attribution: <a href="https://umbralmarket.com/forever" target="_blank" rel="noopener">Data by Umbral Market</a>
       · Built for community use · Not affiliated with Blizzard
     </footer>
   </div>
 
   <script>
-    // Known empty Waylaid Crate item IDs
-    const CRATE_IDS = [
-      248683, 248685, 248687, 248689, 248690, 248691,
-      248692, 248693, 248694, 248695, 248696, 248699,
-      248709, 248710
+    // Crate definitions: id, name, favor (white/raw vs green/crafted)
+    // We map known IDs. Green crates generally give double Favor.
+    const CRATE_DEFS = [
+      // Apprentice
+      { id: 248683, name: "Waylaid Crate: Apprentice Ore", favor: 5, tier: "Apprentice", type: "white" },
+      { id: 248685, name: "Waylaid Crate: Apprentice Curiosities", favor: 5, tier: "Apprentice", type: "white" },
+      { id: 248682, name: "Waylaid Crate: Apprentice Herbs", favor: 5, tier: "Apprentice", type: "white" },
+      { id: 248684, name: "Waylaid Crate: Apprentice Textiles", favor: 5, tier: "Apprentice", type: "white" },
+      { id: 248702, name: "Waylaid Crate: Apprentice Fabrics", favor: 10, tier: "Apprentice", type: "green" },
+      { id: 248703, name: "Waylaid Crate: Apprentice Ingots", favor: 10, tier: "Apprentice", type: "green" },
+      { id: 248704, name: "Waylaid Crate: Apprentice Parts", favor: 10, tier: "Apprentice", type: "green" },
+
+      // Journeyman
+      { id: 248687, name: "Waylaid Crate: Journeyman Ore", favor: 10, tier: "Journeyman", type: "white" },
+      { id: 248689, name: "Waylaid Crate: Journeyman Curiosities", favor: 10, tier: "Journeyman", type: "white" },
+      { id: 248686, name: "Waylaid Crate: Journeyman Herbs", favor: 10, tier: "Journeyman", type: "white" },
+      { id: 248688, name: "Waylaid Crate: Journeyman Textiles", favor: 10, tier: "Journeyman", type: "white" },
+      { id: 248705, name: "Waylaid Crate: Journeyman Fabrics", favor: 20, tier: "Journeyman", type: "green" },
+      { id: 248706, name: "Waylaid Crate: Journeyman Ingots", favor: 20, tier: "Journeyman", type: "green" },
+      { id: 248707, name: "Waylaid Crate: Journeyman Parts", favor: 20, tier: "Journeyman", type: "green" },
+
+      // Expert
+      { id: 248690, name: "Waylaid Crate: Expert Ore", favor: 15, tier: "Expert", type: "white" },
+      { id: 248694, name: "Waylaid Crate: Expert Curiosities", favor: 15, tier: "Expert", type: "white" },
+      { id: 248691, name: "Waylaid Crate: Earthly Expert Herbs", favor: 15, tier: "Expert", type: "white" },
+      { id: 248692, name: "Waylaid Crate: Flowering Expert Herbs", favor: 15, tier: "Expert", type: "white" },
+      { id: 248693, name: "Waylaid Crate: Expert Textiles", favor: 15, tier: "Expert", type: "white" },
+      { id: 248708, name: "Waylaid Crate: Expert Fabrics", favor: 30, tier: "Expert", type: "green" },
+      { id: 248709, name: "Waylaid Crate: Expert Ingots", favor: 30, tier: "Expert", type: "green" },
+      { id: 248710, name: "Waylaid Crate: Expert Parts", favor: 30, tier: "Expert", type: "green" },
+
+      // Artisan (approx values)
+      { id: 248695, name: "Waylaid Crate: Artisan Ore", favor: 20, tier: "Artisan", type: "white" },
+      { id: 248699, name: "Waylaid Crate: Artisan Curiosities", favor: 20, tier: "Artisan", type: "white" },
+      { id: 248696, name: "Waylaid Crate: Earthly Artisan Herbs", favor: 20, tier: "Artisan", type: "white" },
+      { id: 248697, name: "Waylaid Crate: Flowering Artisan Herbs", favor: 20, tier: "Artisan", type: "white" },
+      { id: 248698, name: "Waylaid Crate: Artisan Textiles", favor: 20, tier: "Artisan", type: "white" },
+      { id: 248711, name: "Waylaid Crate: Artisan Fabrics", favor: 40, tier: "Artisan", type: "green" },
+      { id: 248712, name: "Waylaid Crate: Artisan Ingots", favor: 40, tier: "Artisan", type: "green" },
+      { id: 248713, name: "Waylaid Crate: Artisan Parts", favor: 40, tier: "Artisan", type: "green" },
     ];
+
+    // Unique IDs to fetch
+    const CRATE_IDS = [...new Set(CRATE_DEFS.map(c => c.id))];
 
     const regionSelect = document.getElementById("region");
     const refreshBtn = document.getElementById("refreshBtn");
     const statusEl = document.getElementById("status");
     const crateTableWrap = document.getElementById("crateTableWrap");
+    const favorTableWrap = document.getElementById("favorTableWrap");
     const cheapestCrateEl = document.getElementById("cheapestCrate");
-    const totalCrateCostEl = document.getElementById("totalCrateCost");
-    const crateSummary = document.getElementById("crateSummary");
+    const totalReceiptCratesEl = document.getElementById("totalReceiptCrates");
+    const bestFavorRouteEl = document.getElementById("bestFavorRoute");
+    const bestFavorNote = document.getElementById("bestFavorNote");
 
     function copperToGold(c) {
       if (c == null || isNaN(c)) return "—";
@@ -277,15 +330,14 @@
     }
 
     async function fetchItemPrices(region) {
+      const results = {};
       const promises = CRATE_IDS.map(async (id) => {
         try {
           const res = await fetch(`https://umbralmarket.com/api/forever/v1/item/${id}?region=${region}`);
-          if (!res.ok) return null;
+          if (!res.ok) return;
           const data = await res.json();
-
           const name = (data.item && data.item.name) ? data.item.name : `Item ${id}`;
 
-          // Prefer Horde PvP, then any Horde, then any price
           let hordePvp = null;
           let anyHorde = null;
           let anyPrice = null;
@@ -294,7 +346,6 @@
             for (const p of data.prices) {
               const price = p.minp;
               if (price == null) continue;
-
               if (p.faction === "horde" && p.label === "PvP") {
                 if (hordePvp == null || price < hordePvp) hordePvp = price;
               }
@@ -304,18 +355,14 @@
               if (anyPrice == null || price < anyPrice) anyPrice = price;
             }
           }
-
           const lowest = hordePvp ?? anyHorde ?? anyPrice;
-
-          return { id, name, lowest, hordePvp };
+          results[id] = { id, name, lowest, hordePvp };
         } catch (e) {
-          console.warn("Failed to fetch", id, e);
-          return null;
+          console.warn("Failed", id, e);
         }
       });
-
-      const settled = await Promise.all(promises);
-      return settled.filter(Boolean);
+      await Promise.all(promises);
+      return results;
     }
 
     async function loadPrices() {
@@ -324,58 +371,49 @@
       statusEl.innerHTML = '<span class="spinner"></span>Fetching live prices…';
 
       try {
-        const items = await fetchItemPrices(region);
+        const priceMap = await fetchItemPrices(region);
 
-        if (!items.length) {
-          setStatus("No price data returned. Try again later.", "error");
-          crateTableWrap.innerHTML = "<p class='note'>Could not load crate prices.</p>";
-          return;
-        }
-
-        // Sort by Horde PvP price (or fallback)
-        items.sort((a, b) => {
-          const aPrice = a.hordePvp ?? a.lowest;
-          const bPrice = b.hordePvp ?? b.lowest;
-          if (aPrice == null) return 1;
-          if (bPrice == null) return -1;
-          return aPrice - bPrice;
+        // Enrich defs with live prices
+        const enriched = CRATE_DEFS.map(def => {
+          const p = priceMap[def.id] || {};
+          return {
+            ...def,
+            name: p.name || def.name,
+            price: p.hordePvp ?? p.lowest ?? null
+          };
         });
 
-        const withPrice = items.filter(i => (i.hordePvp ?? i.lowest) != null);
+        // === Receipt crates section (all individual crates) ===
+        const withPrice = enriched.filter(c => c.price != null).sort((a, b) => a.price - b.price);
         const cheapest = withPrice[0];
 
         if (cheapest) {
-          const price = cheapest.hordePvp ?? cheapest.lowest;
-          cheapestCrateEl.textContent = copperToGold(price);
-          const total = price * 120;
-          totalCrateCostEl.textContent = copperToGold(total);
-          crateSummary.innerHTML = `
-            <p class="note">Cheapest currently (Horde PvP): <strong>${cheapest.name}</strong><br>
-            Using this crate for all 120 turn-ins would cost approximately <strong>${copperToGold(total)}</strong> in empty crates alone (before Favor).</p>
-          `;
+          cheapestCrateEl.textContent = copperToGold(cheapest.price);
+          totalReceiptCratesEl.textContent = copperToGold(cheapest.price * 120);
         } else {
           cheapestCrateEl.textContent = "—";
-          totalCrateCostEl.textContent = "—";
-          crateSummary.innerHTML = "<p class='note'>No buyouts found for tracked crates right now.</p>";
+          totalReceiptCratesEl.textContent = "—";
         }
 
-        let rows = items.map(i => {
-          const displayPrice = i.hordePvp ?? i.lowest;
-          return `
+        // Table of all crates
+        let rows = enriched
+          .sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity))
+          .map(c => `
             <tr>
-              <td>${i.name}</td>
-              <td class="num">${displayPrice != null ? copperToGold(displayPrice) : "—"}</td>
-              <td class="num">${i.id}</td>
+              <td>${c.name}</td>
+              <td class="num">${c.price != null ? copperToGold(c.price) : "—"}</td>
+              <td class="num">${c.favor}</td>
+              <td class="num">${c.id}</td>
             </tr>
-          `;
-        }).join("");
+          `).join("");
 
         crateTableWrap.innerHTML = `
           <table>
             <thead>
               <tr>
                 <th>Crate</th>
-                <th style="text-align:right">Lowest Buyout (Horde PvP)</th>
+                <th style="text-align:right">Lowest Buyout</th>
+                <th style="text-align:right">Favor</th>
                 <th style="text-align:right">Item ID</th>
               </tr>
             </thead>
@@ -383,11 +421,83 @@
           </table>
         `;
 
+        // === Favor generation table (grouped by tier + type) ===
+        // Group by favor amount / tier+type for cleaner comparison
+        const groups = {};
+        enriched.forEach(c => {
+          const key = `${c.tier}|${c.type}|${c.favor}`;
+          if (!groups[key]) {
+            groups[key] = {
+              tier: c.tier,
+              type: c.type,
+              favor: c.favor,
+              prices: [],
+              names: []
+            };
+          }
+          if (c.price != null) groups[key].prices.push(c.price);
+          groups[key].names.push(c.name);
+        });
+
+        const favorRows = Object.values(groups).map(g => {
+          const minPrice = g.prices.length ? Math.min(...g.prices) : null;
+          const cratesNeeded = Math.ceil(1800 / g.favor);
+          const totalCost = minPrice != null ? minPrice * cratesNeeded : null;
+          return {
+            ...g,
+            minPrice,
+            cratesNeeded,
+            totalCost,
+            example: g.names[0]
+          };
+        }).sort((a, b) => (a.totalCost ?? Infinity) - (b.totalCost ?? Infinity));
+
+        // Best route
+        const best = favorRows.find(r => r.totalCost != null);
+        if (best) {
+          bestFavorRouteEl.textContent = copperToGold(best.totalCost);
+          bestFavorNote.innerHTML = `Best current empty-crate route: <span class="highlight">${best.tier} ${best.type}</span> (${best.favor} Favor each) — ${best.cratesNeeded} crates needed.`;
+        } else {
+          bestFavorRouteEl.textContent = "—";
+          bestFavorNote.textContent = "No price data available for Favor calculation.";
+        }
+
+        let favorHtml = `
+          <table>
+            <thead>
+              <tr>
+                <th>Tier / Type</th>
+                <th style="text-align:right">Favor / Crate</th>
+                <th style="text-align:right">Crates for 1,800</th>
+                <th style="text-align:right">Cheapest Empty</th>
+                <th style="text-align:right">Total Empty Cost</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        favorRows.forEach((r, idx) => {
+          const isBest = idx === 0 && r.totalCost != null;
+          favorHtml += `
+            <tr class="${isBest ? 'best' : ''}">
+              <td>${r.tier} <small>(${r.type})</small></td>
+              <td class="num">${r.favor}</td>
+              <td class="num">${r.cratesNeeded}</td>
+              <td class="num">${r.minPrice != null ? copperToGold(r.minPrice) : "—"}</td>
+              <td class="num">${r.totalCost != null ? copperToGold(r.totalCost) : "—"}</td>
+            </tr>
+          `;
+        });
+
+        favorHtml += `</tbody></table>`;
+        favorTableWrap.innerHTML = favorHtml;
+
         setStatus(`Updated · ${region.toUpperCase()} · ${new Date().toLocaleTimeString()}`, "ok");
       } catch (err) {
         console.error(err);
         setStatus("Error fetching data", "error");
         crateTableWrap.innerHTML = "<p class='note'>Failed to reach the price API.</p>";
+        favorTableWrap.innerHTML = "<p class='note'>Failed to load Favor cost table.</p>";
       } finally {
         refreshBtn.disabled = false;
       }
