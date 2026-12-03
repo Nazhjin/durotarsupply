@@ -163,6 +163,13 @@
           <option value="eu">EU</option>
         </select>
       </label>
+      <label>
+        Faction (PvP)
+        <select id="faction">
+          <option value="horde" selected>Horde</option>
+          <option value="alliance">Alliance</option>
+        </select>
+      </label>
       <button id="refreshBtn">Refresh All Prices</button>
       <span id="status" class="status">Ready</span>
     </div>
@@ -514,6 +521,7 @@
 
     // ========== UI ELEMENTS ==========
     const regionSelect = document.getElementById("region");
+    const factionSelect = document.getElementById("faction");
     const refreshBtn = document.getElementById("refreshBtn");
     const statusEl = document.getElementById("status");
     const rankedTable = document.getElementById("rankedTable");
@@ -549,21 +557,22 @@
             const res = await fetch(`https://umbralmarket.com/api/forever/v1/item/${id}?region=${region}`);
             if (!res.ok) return;
             const data = await res.json();
-            let hordePvp = null, anyHorde = null, any = null;
+            const preferredFaction = factionSelect.value; // "horde" or "alliance"
+            let preferredPvp = null, preferredAny = null, any = null;
             if (Array.isArray(data.prices)) {
               for (const p of data.prices) {
                 const price = p.minp;
                 if (price == null) continue;
-                if (p.faction === "horde" && p.label === "PvP") {
-                  if (hordePvp == null || price < hordePvp) hordePvp = price;
+                if (p.faction === preferredFaction && p.label === "PvP") {
+                  if (preferredPvp == null || price < preferredPvp) preferredPvp = price;
                 }
-                if (p.faction === "horde") {
-                  if (anyHorde == null || price < anyHorde) anyHorde = price;
+                if (p.faction === preferredFaction) {
+                  if (preferredAny == null || price < preferredAny) preferredAny = price;
                 }
                 if (any == null || price < any) any = price;
               }
             }
-            results[id] = hordePvp ?? anyHorde ?? any ?? null;
+            results[id] = preferredPvp ?? preferredAny ?? any ?? null;
           } catch (e) {
             console.warn("Fetch failed", id, e);
           }
@@ -687,7 +696,7 @@
         html += `</tbody></table>`;
         rankedTable.innerHTML = html;
 
-        setStatus(`Updated · ${region.toUpperCase()} · ${new Date().toLocaleTimeString()}`, "ok");
+        setStatus(`Updated · ${region.toUpperCase()} ${factionSelect.value.toUpperCase()} PvP · ${new Date().toLocaleTimeString()}`, "ok");
       } catch (err) {
         console.error(err);
         setStatus("Error loading data", "error");
@@ -699,6 +708,7 @@
 
     refreshBtn.addEventListener("click", loadAll);
     regionSelect.addEventListener("change", loadAll);
+    factionSelect.addEventListener("change", loadAll);
 
     // Auto load
     loadAll();
