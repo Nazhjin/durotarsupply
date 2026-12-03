@@ -205,7 +205,7 @@
           <p class="note">Click Refresh to load current lowest buyouts.</p>
         </div>
         <div style="margin-top:1.25rem">
-          <div class="label">Cheapest empty crate (est.)</div>
+          <div class="label">Cheapest empty crate (Horde PvP)</div>
           <div class="big-number" id="cheapestCrate">—</div>
           <div class="label" style="margin-top:0.75rem">Cost for 120 crates</div>
           <div class="big-number" id="totalCrateCost">—</div>
@@ -219,8 +219,8 @@
         <p class="note">Loading crate list…</p>
       </div>
       <p class="note">
-        Prices are lowest buyout in copper (10,000 copper = 1 gold). Data refreshes from public AH scans (~hourly).
-        Only empty crates are useful for the receipt method.
+        Prices shown are the lowest buyout on the <strong>Horde PvP</strong> auction house (copper → gold).
+        Data comes from public scans (~hourly). Only empty crates are useful for the receipt method.
       </p>
     </div>
 
@@ -246,7 +246,7 @@
   </div>
 
   <script>
-    // Known empty Waylaid Crate item IDs (from public search)
+    // Known empty Waylaid Crate item IDs
     const CRATE_IDS = [
       248683, 248685, 248687, 248689, 248690, 248691,
       248692, 248693, 248694, 248695, 248696, 248699,
@@ -277,36 +277,39 @@
     }
 
     async function fetchItemPrices(region) {
-      // Use the item endpoint for a few key crates + search for more
-      // Umbral Market: /api/forever/v1/item/{id}?region=us
-      // For bulk we can hit search then individual, but to keep it light we sample popular ones
-      // and also pull a full house scan if possible. For simplicity we use the item endpoint in parallel.
-
-      const results = [];
       const promises = CRATE_IDS.map(async (id) => {
         try {
           const res = await fetch(`https://umbralmarket.com/api/forever/v1/item/${id}?region=${region}`);
           if (!res.ok) return null;
           const data = await res.json();
-          // Find the Horde PvP house price if available
-          // Structure varies; we look for lowest buyout across relevant houses
-          let lowest = null;
-          let name = data.name || `Item ${id}`;
-          if (data.houses) {
-            for (const h of data.houses) {
-              // Prefer Horde / PvP if labeled
-              const price = h.min_buyout ?? h.lowest ?? h.buyout ?? null;
-              if (price != null && (lowest == null || price < lowest)) {
-                lowest = price;
+
+          const name = (data.item && data.item.name) ? data.item.name : `Item ${id}`;
+
+          // Prefer Horde PvP, then any Horde, then any price
+          let hordePvp = null;
+          let anyHorde = null;
+          let anyPrice = null;
+
+          if (Array.isArray(data.prices)) {
+            for (const p of data.prices) {
+              const price = p.minp;
+              if (price == null) continue;
+
+              if (p.faction === "horde" && p.label === "PvP") {
+                if (hordePvp == null || price < hordePvp) hordePvp = price;
               }
+              if (p.faction === "horde") {
+                if (anyHorde == null || price < anyHorde) anyHorde = price;
+              }
+              if (anyPrice == null || price < anyPrice) anyPrice = price;
             }
           }
-          // Fallback if the response is flatter
-          if (lowest == null && data.min_buyout != null) lowest = data.min_buyout;
-          if (lowest == null && data.lowest != null) lowest = data.lowest;
 
-          return { id, name, lowest };
+          const lowest = hordePvp ?? anyHorde ?? anyPrice;
+
+          return { id, name, lowest, hordePvp };
         } catch (e) {
+          console.warn("Failed to fetch", id, e);
           return null;
         }
       });
@@ -318,7 +321,6 @@
     async function loadPrices() {
       const region = regionSelect.value;
       refreshBtn.disabled = true;
-      setStatus("Loading…", "");
       statusEl.innerHTML = '<span class="spinner"></span>Fetching live prices…';
 
       try {
@@ -326,26 +328,29 @@
 
         if (!items.length) {
           setStatus("No price data returned. Try again later.", "error");
-          crateTableWrap.innerHTML = "<p class='note'>Could not load crate prices. The public API may be rate-limited or temporarily unavailable.</p>";
+          crateTableWrap.innerHTML = "<p class='note'>Could not load crate prices.</p>";
           return;
         }
 
-        // Sort by lowest price ascending (nulls last)
+        // Sort by Horde PvP price (or fallback)
         items.sort((a, b) => {
-          if (a.lowest == null) return 1;
-          if (b.lowest == null) return -1;
-          return a.lowest - b.lowest;
+          const aPrice = a.hordePvp ?? a.lowest;
+          const bPrice = b.hordePvp ?? b.lowest;
+          if (aPrice == null) return 1;
+          if (bPrice == null) return -1;
+          return aPrice - bPrice;
         });
 
-        const withPrice = items.filter(i => i.lowest != null);
+        const withPrice = items.filter(i => (i.hordePvp ?? i.lowest) != null);
         const cheapest = withPrice[0];
 
         if (cheapest) {
-          cheapestCrateEl.textContent = copperToGold(cheapest.lowest);
-          const total = cheapest.lowest * 120;
+          const price = cheapest.hordePvp ?? cheapest.lowest;
+          cheapestCrateEl.textContent = copperToGold(price);
+          const total = price * 120;
           totalCrateCostEl.textContent = copperToGold(total);
           crateSummary.innerHTML = `
-            <p class="note">Cheapest currently: <strong>${cheapest.name}</strong><br>
+            <p class="note">Cheapest currently (Horde PvP): <strong>${cheapest.name}</strong><br>
             Using this crate for all 120 turn-ins would cost approximately <strong>${copperToGold(total)}</strong> in empty crates alone (before Favor).</p>
           `;
         } else {
@@ -354,21 +359,23 @@
           crateSummary.innerHTML = "<p class='note'>No buyouts found for tracked crates right now.</p>";
         }
 
-        // Build table
-        let rows = items.map(i => `
-          <tr>
-            <td>${i.name}</td>
-            <td class="num">${i.lowest != null ? copperToGold(i.lowest) : "—"}</td>
-            <td class="num">${i.id}</td>
-          </tr>
-        `).join("");
+        let rows = items.map(i => {
+          const displayPrice = i.hordePvp ?? i.lowest;
+          return `
+            <tr>
+              <td>${i.name}</td>
+              <td class="num">${displayPrice != null ? copperToGold(displayPrice) : "—"}</td>
+              <td class="num">${i.id}</td>
+            </tr>
+          `;
+        }).join("");
 
         crateTableWrap.innerHTML = `
           <table>
             <thead>
               <tr>
                 <th>Crate</th>
-                <th style="text-align:right">Lowest Buyout</th>
+                <th style="text-align:right">Lowest Buyout (Horde PvP)</th>
                 <th style="text-align:right">Item ID</th>
               </tr>
             </thead>
@@ -380,7 +387,7 @@
       } catch (err) {
         console.error(err);
         setStatus("Error fetching data", "error");
-        crateTableWrap.innerHTML = "<p class='note'>Failed to reach the price API. Check your connection or try again later.</p>";
+        crateTableWrap.innerHTML = "<p class='note'>Failed to reach the price API.</p>";
       } finally {
         refreshBtn.disabled = false;
       }
